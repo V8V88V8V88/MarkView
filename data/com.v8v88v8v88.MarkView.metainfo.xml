@@ -38,6 +38,11 @@
     <color type="primary" scheme_preference="dark">#1a5fb4</color>
   </branding>
   <releases>
+    <release version="2.2.0" date="2026-12-13">
+      <description>
+        <p>A formatting toolbar, lists, quotes and tables that continue when you press Enter, a toast after saving, and the first Windows and macOS versions.</p>
+      </description>
+    </release>
     <release version="2.0.2" date="2026-11-19">
       <description>
         <p>Images next to a document now show up in the preview, and the app ID is now com.v8v88v8v88.MarkView.</p>
