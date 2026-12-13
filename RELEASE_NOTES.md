@@ -1,8 +1,8 @@
-MarkView 2.1.0-beta.6 is a test build of the Windows and macOS versions. Please report anything that doesn't work.
+MarkView 2.1.0-beta.7 is a test build of the Windows and macOS versions. Please report anything that doesn't work.
 
 New in this build:
 
-- Saving shows a short "Saved" toast, so you can see the file was written. Save As shows "Saved as" with the new name. Thanks to @RUPESH0409 for reporting it.
+- Windows: minimizing and maximizing the window is smoother. Thanks to @RUPESH0409 for reporting and testing it.
 
 Downloads:
 

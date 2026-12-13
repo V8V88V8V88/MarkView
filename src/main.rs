@@ -181,6 +181,10 @@ fn use_bundled_data() {
 fn main() -> glib::ExitCode {
     #[cfg(target_os = "macos")]
     use_bundled_data();
+    #[cfg(windows)]
+    if std::env::var_os("GSK_RENDERER").is_none() {
+        unsafe { std::env::set_var("GSK_RENDERER", "gl") };
+    }
     glib::set_application_name(APP_NAME);
     let app = Application::builder()
         .application_id(APP_ID)
