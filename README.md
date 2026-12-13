@@ -2,6 +2,12 @@
   <img src="images/markview-logo.png" alt="MarkView" width="150" />
   <h1>MarkView</h1>
   <p>A Markdown editor with a live preview, for Linux, Windows and macOS.</p>
+  <p>
+    <a href="https://github.com/V8V88V8V88/MarkView/releases/latest"><img src="https://img.shields.io/github/v/release/V8V88V8V88/MarkView?label=release" alt="Latest release" /></a>
+    <a href="https://github.com/V8V88V8V88/MarkView/releases"><img src="https://img.shields.io/github/downloads/V8V88V8V88/MarkView/total" alt="Downloads" /></a>
+    <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-blue" alt="Platforms" />
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/V8V88V8V88/MarkView" alt="License" /></a>
+  </p>
 </div>
 
 ![MarkView](screenshot.png)
@@ -22,7 +28,6 @@ Write Markdown on the left and see it rendered on the right as you type. Built w
 - Asks before closing or opening over unsaved changes
 - Open files by dragging them in; links open in your browser, links to other Markdown files open in MarkView
 - Export to PDF
-- Every keyboard shortcut can be changed in Preferences
 
 ## Install
 
@@ -30,7 +35,7 @@ Download the build for your platform from the [latest release](https://github.co
 
 - **Linux**: install the `.flatpak` bundle, or extract the x86_64 tarball and run `./markview`. The tarball needs GTK 4.24+, libadwaita 1.10+, GtkSourceView 5.22+ and WebKitGTK 6.0 installed.
 - **Windows** (x86_64): extract the zip and run `bin\markview.exe`. GTK and its libraries are included. The preview needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which ships with Windows 10 and 11.
-- **macOS** (Apple Silicon): open the `.dmg` and drag MarkView to Applications. GTK and its libraries are included. MarkView isn't signed with an Apple Developer ID, so the first time you open it macOS says it can't verify the app. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. After that it opens normally.
+- **macOS** (Apple Silicon): open the `.dmg` and drag MarkView to Applications. GTK and its libraries are included. MarkView isn't signed with an Apple Developer ID, so the first time you open it macOS says it can't verify the app. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
 
 ## Build from source
 
@@ -61,7 +66,7 @@ On macOS, `scripts/bundle-macos.sh` builds `MarkView.app` and a `.dmg` (it also 
 
 ## Keyboard shortcuts
 
-On macOS, Ctrl is Cmd.
+On macOS, Ctrl is Cmd. Every shortcut can be changed in Preferences.
 
 | Action | Default |
 |---|---|
@@ -70,6 +75,11 @@ On macOS, Ctrl is Cmd.
 | Open | Ctrl+O |
 | Save / Save As | Ctrl+S / Ctrl+Shift+S |
 | Export as PDF | Ctrl+P |
+| Bold / Italic | Ctrl+B / Ctrl+I |
+| Strikethrough | Ctrl+Shift+X |
+| Inline code | Ctrl+Shift+C |
+| Link | Ctrl+K |
+| Heading 1–3 | Ctrl+1–3 |
 | Find and replace | Ctrl+F |
 | Show or hide editor | Ctrl+E |
 | Switch layout | Ctrl+L |
