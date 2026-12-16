@@ -47,6 +47,11 @@
     <color type="primary" scheme_preference="dark">#1a5fb4</color>
   </branding>
   <releases>
+    <release version="2.3.1" date="2026-12-16">
+      <description>
+        <p>Rename and delete files from the sidebar, recently opened folders in the recent list, a formatting toolbar that wraps in narrow windows, and new toolbar icons.</p>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-16">
       <description>
         <p>Open a folder to list its Markdown files in a sidebar, reload a file with F5 or Ctrl+Shift+R, and the hidden header bar stays hidden while you type.</p>

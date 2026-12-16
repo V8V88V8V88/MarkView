@@ -1,12 +1,12 @@
-MarkView 2.3.0 can open a whole folder, and reloads files changed by other programs.
+MarkView 2.3.1 improves the folder sidebar and the formatting toolbar.
 
 New:
 
-- Open a folder to list all its Markdown files in a sidebar, grouped by subfolder, with a search button to filter them. Open it from the Open menu, with Ctrl+Shift+O, by dropping a folder on the window, or from a terminal with `markview .`. F9 or the button at the top left shows or hides the sidebar.
-- F5 reloads the current file from disk and keeps your place. Ctrl+Shift+R also clears the preview cache, so changed images load again.
-- On Flatpak, add `alias markview='flatpak run com.v8v88v8v88.MarkView'` to your shell to run `markview .` from any folder.
-- While you type, the hidden header bar no longer comes back every time the mouse moves. It comes back when the pointer reaches the top of the window, when you stop typing, or when you click outside the editor.
-- Browse Files and Open Folder have different icons.
+- Right-click a file in the sidebar to rename or delete it, or press F2 or Delete while the sidebar has focus. Deleting asks first and moves the file to the Trash.
+- Folders you open show up in the recent files list.
+- The sidebar has a search button, and its hide button sits right where the show button was, so a second click closes it again.
+- The formatting toolbar wraps onto more rows when the editor is narrow, instead of pushing the editor off-screen.
+- Every toolbar button now has a proper icon, including quote, code, table and horizontal line.
 
 Downloads:
 

@@ -922,7 +922,7 @@ dependencies = [
 
 [[package]]
 name = "gtk-markdown-viewer"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "gdk4-macos",
  "gdk4-win32",
