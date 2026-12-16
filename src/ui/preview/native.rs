@@ -133,6 +133,13 @@ impl PreviewView {
         }
     }
 
+    pub fn load_page_fresh(&self, html: &str, base_uri: &str) {
+        if let Some(webview) = self.inner.webview.borrow().as_ref() {
+            let _ = webview.clear_all_browsing_data();
+        }
+        self.load_page(html, base_uri);
+    }
+
     pub fn set_body(&self, body: &str) {
         {
             let mut html = self.inner.html.lock().unwrap();

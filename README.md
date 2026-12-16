@@ -18,6 +18,8 @@ Write Markdown on the left and see it rendered on the right as you type. Built w
 
 - Live preview rendered by the system web engine, updated in place as you type
 - Tabs with a tab overview, and a searchable list of recently opened files
+- Open a folder to list all its Markdown files in a sidebar
+- Reload a file changed by another program with F5, or reload and clear the preview cache with Ctrl+Shift+R
 - Preview follows the system accent color, document font and light/dark style
 - Editor, split and preview layouts with animated switching, stacking vertically on narrow windows
 - GtkSourceView editor with Markdown highlighting, 27 color schemes that switch light/dark with the system, line numbers, wrapping and optional Vim keybindings
@@ -36,6 +38,20 @@ Download the build for your platform from the [latest release](https://github.co
 - **Linux**: install the `.flatpak` bundle, or extract the x86_64 tarball and run `./markview`. The tarball needs GTK 4.24+, libadwaita 1.10+, GtkSourceView 5.22+ and WebKitGTK 6.0 installed.
 - **Windows** (x86_64): extract the zip and run `bin\markview.exe`. GTK and its libraries are included. The preview needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which ships with Windows 10 and 11.
 - **macOS** (Apple Silicon): open the `.dmg` and drag MarkView to Applications. GTK and its libraries are included. MarkView isn't signed with an Apple Developer ID, so the first time you open it macOS says it can't verify the app. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+
+## Command line
+
+```bash
+markview notes.md   # open a file
+markview .          # open the current folder in the sidebar
+```
+
+The Flatpak command is `flatpak run com.v8v88v8v88.MarkView`. To type `markview` instead, add an alias:
+
+```bash
+alias markview='flatpak run com.v8v88v8v88.MarkView'                # bash, zsh
+alias --save markview 'flatpak run com.v8v88v8v88.MarkView'         # fish
+```
 
 ## Build from source
 
@@ -72,7 +88,8 @@ On macOS, Ctrl is Cmd. Every shortcut can be changed in Preferences.
 |---|---|
 | New tab | Ctrl+T |
 | New window | Ctrl+N |
-| Open | Ctrl+O |
+| Open / Open folder | Ctrl+O / Ctrl+Shift+O |
+| Reload / Reload and clear cache | F5 / Ctrl+Shift+R |
 | Save / Save As | Ctrl+S / Ctrl+Shift+S |
 | Export as PDF | Ctrl+P |
 | Bold / Italic | Ctrl+B / Ctrl+I |
@@ -84,6 +101,7 @@ On macOS, Ctrl is Cmd. Every shortcut can be changed in Preferences.
 | Show or hide editor | Ctrl+E |
 | Switch layout | Ctrl+L |
 | Readable line length | Ctrl+R |
+| Show or hide sidebar | F9 |
 | Preferences | Ctrl+, |
 | Keyboard shortcuts | Ctrl+? |
 | Close tab / window | Ctrl+W / Ctrl+Shift+W |

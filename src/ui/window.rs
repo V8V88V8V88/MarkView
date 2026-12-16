@@ -121,6 +121,7 @@ pub struct MainWindow {
     pub window: ApplicationWindow,
     toolbar: ToolbarView,
     pointer: Cell<Option<(f64, f64)>>,
+    last_edit: Cell<Option<std::time::Instant>>,
     toasts: ToastOverlay,
     tab_view: TabView,
     title: WindowTitle,
@@ -129,6 +130,14 @@ pub struct MainWindow {
     recent_search: gtk4::SearchEntry,
     recent_popover: gtk4::Popover,
     recent_entries: RefCell<Vec<RecentEntry>>,
+    split: adw::OverlaySplitView,
+    sidebar_button: gtk4::ToggleButton,
+    folder_title: WindowTitle,
+    sidebar: adw::Sidebar,
+    folder_search: gtk4::SearchEntry,
+    folder: RefCell<Option<gio::File>>,
+    folder_files: RefCell<Vec<(adw::SidebarItem, gio::File)>>,
+    folder_scan: Cell<u32>,
     docs: RefCell<Vec<Rc<Document>>>,
     mode: Cell<ViewMode>,
     narrow: Cell<bool>,
@@ -145,13 +154,19 @@ impl MainWindow {
             .hexpand(true)
             .build();
         let browse = gtk4::Button::builder()
-            .icon_name("folder-open-symbolic")
+            .icon_name("text-x-generic-symbolic")
             .tooltip_text("Browse Files…")
             .action_name("win.open")
+            .build();
+        let browse_folder = gtk4::Button::builder()
+            .icon_name("folder-open-symbolic")
+            .tooltip_text("Open Folder…")
+            .action_name("win.open-folder")
             .build();
         let search_row = gtk4::Box::new(Orientation::Horizontal, 6);
         search_row.append(&recent_search);
         search_row.append(&browse);
+        search_row.append(&browse_folder);
         let recent_list = gtk4::ListBox::builder()
             .css_classes(["navigation-sidebar"])
             .selection_mode(gtk4::SelectionMode::None)
@@ -175,10 +190,10 @@ impl MainWindow {
         recent_box.append(&search_row);
         recent_box.append(&recent_scroll);
         let recent_popover = gtk4::Popover::builder().child(&recent_box).has_arrow(false).build();
-        browse.connect_clicked({
+        for button in [&browse, &browse_folder] {
             let popover = recent_popover.clone();
-            move |_| popover.popdown()
-        });
+            button.connect_clicked(move |_| popover.popdown());
+        }
         let open_button = SplitButton::builder()
             .icon_name("tab-new-symbolic")
             .tooltip_text("New Tab")
@@ -187,6 +202,12 @@ impl MainWindow {
             .popover(&recent_popover)
             .build();
 
+        let sidebar_button = gtk4::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text("Show or Hide Sidebar")
+            .visible(false)
+            .build();
+        header.pack_start(&sidebar_button);
         header.pack_start(&open_button);
 
         let view_button = gtk4::Button::builder()
@@ -274,6 +295,54 @@ impl MainWindow {
 
         let tab_bar = TabBar::builder().view(&tab_view).autohide(true).build();
 
+        let folder_title = WindowTitle::new("", "");
+        let folder_search_button = gtk4::ToggleButton::builder()
+            .icon_name("system-search-symbolic")
+            .tooltip_text("Search Files")
+            .build();
+        let sidebar_header = HeaderBar::builder().title_widget(&folder_title).build();
+        sidebar_header.pack_end(&folder_search_button);
+        let folder_search = gtk4::SearchEntry::builder()
+            .placeholder_text("Filter files")
+            .hexpand(true)
+            .build();
+        let folder_search_bar = gtk4::SearchBar::builder().child(&folder_search).build();
+        folder_search_bar.connect_entry(&folder_search);
+        folder_search_bar
+            .bind_property("search-mode-enabled", &folder_search_button, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
+        let folder_filter = gtk4::CustomFilter::new({
+            let search = folder_search.clone();
+            move |item| {
+                let query = search.text().to_lowercase();
+                query.is_empty()
+                    || item
+                        .downcast_ref::<adw::SidebarItem>()
+                        .and_then(|i| i.tooltip())
+                        .is_some_and(|t| t.to_lowercase().contains(&query))
+            }
+        });
+        let sidebar = adw::Sidebar::builder()
+            .filter(&folder_filter)
+            .placeholder(
+                &adw::StatusPage::builder()
+                    .icon_name("folder-documents-symbolic")
+                    .title("No Markdown Files")
+                    .css_classes(["compact"])
+                    .build(),
+            )
+            .build();
+        sidebar.set_prefix(Some(&folder_search_bar));
+        folder_search_bar.set_key_capture_widget(Some(&sidebar));
+        folder_search.connect_search_changed({
+            let filter = folder_filter.clone();
+            move |_| filter.changed(gtk4::FilterChange::Different)
+        });
+        let sidebar_page = ToolbarView::builder().content(&sidebar).build();
+        sidebar_page.add_top_bar(&sidebar_header);
+
         let toolbar = ToolbarView::builder()
             .content(&tab_view)
             .top_bar_style(adw::ToolbarStyle::Flat)
@@ -285,8 +354,18 @@ impl MainWindow {
             .child(&toolbar)
             .enable_new_tab(true)
             .build();
+        let split = adw::OverlaySplitView::builder()
+            .sidebar(&sidebar_page)
+            .content(&overview)
+            .show_sidebar(false)
+            .build();
+        split
+            .bind_property("show-sidebar", &sidebar_button, "active")
+            .bidirectional()
+            .sync_create()
+            .build();
         let toasts = ToastOverlay::new();
-        toasts.set_child(Some(&overview));
+        toasts.set_child(Some(&split));
 
         let width = load_pref(PREF_WINDOW_WIDTH, "1200").parse().unwrap_or(1200);
         let height = load_pref(PREF_WINDOW_HEIGHT, "800").parse().unwrap_or(800);
@@ -302,12 +381,14 @@ impl MainWindow {
             .build();
 
         let narrow = Breakpoint::new(BreakpointCondition::parse("max-width: 700sp").unwrap());
+        narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
         window.add_breakpoint(narrow.clone());
 
         let win = Rc::new(Self {
             window,
             toolbar: toolbar.clone(),
             pointer: Cell::new(None),
+            last_edit: Cell::new(None),
             toasts,
             tab_view,
             title,
@@ -316,6 +397,14 @@ impl MainWindow {
             recent_search,
             recent_popover,
             recent_entries: RefCell::new(Vec::new()),
+            split,
+            sidebar_button,
+            folder_title,
+            sidebar,
+            folder_search,
+            folder: RefCell::new(None),
+            folder_files: RefCell::new(Vec::new()),
+            folder_scan: Cell::new(0),
             docs: RefCell::new(Vec::new()),
             mode: Cell::new(ViewMode::from_name(&load_pref(PREF_DEFAULT_VIEW, DEFAULT_VIEW))),
             narrow: Cell::new(false),
@@ -347,16 +436,28 @@ impl MainWindow {
     }
 
     pub fn hide_chrome(&self) {
-        if pref_bool(PREF_AUTOHIDE_HEADER, DEFAULT_AUTOHIDE_HEADER == "true") && self.toolbar.reveals_top_bars() {
+        if !pref_bool(PREF_AUTOHIDE_HEADER, DEFAULT_AUTOHIDE_HEADER == "true") {
+            return;
+        }
+        self.last_edit.set(Some(std::time::Instant::now()));
+        if self.toolbar.reveals_top_bars() {
             self.pointer.set(None);
             self.toolbar.set_reveal_top_bars(false);
         }
     }
 
-    fn show_chrome(&self) {
+    pub fn show_chrome(&self) {
+        self.last_edit.set(None);
         if !self.toolbar.reveals_top_bars() {
             self.toolbar.set_reveal_top_bars(true);
         }
+    }
+
+    fn typing(&self) -> bool {
+        let pause = gtk4::Settings::default().map_or(10, |s| s.gtk_cursor_blink_timeout()).max(1);
+        self.last_edit
+            .get()
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(pause as u64))
     }
 
     pub fn toast(&self, toast: Toast) {
@@ -393,6 +494,82 @@ impl MainWindow {
         });
         doc.apply_view_mode(mode, false);
         doc
+    }
+
+    pub fn open(self: &Rc<Self>, file: gio::File) {
+        if file.query_file_type(gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>) == gio::FileType::Directory {
+            self.open_folder(file);
+        } else {
+            self.open_file(file);
+        }
+    }
+
+    pub fn open_folder(self: &Rc<Self>, folder: gio::File) {
+        self.folder_title.set_title(&display_name(&folder));
+        self.folder_title.set_subtitle(&display_folder(&folder));
+        *self.folder.borrow_mut() = Some(folder);
+        self.folder_search.set_text("");
+        self.sidebar_button.set_visible(true);
+        self.split.set_show_sidebar(true);
+        self.scan_folder();
+    }
+
+    fn scan_folder(self: &Rc<Self>) {
+        let Some(root) = self.folder.borrow().as_ref().and_then(|f| f.path()) else { return };
+        let generation = self.folder_scan.get().wrapping_add(1);
+        self.folder_scan.set(generation);
+        let weak = self.weak();
+        glib::spawn_future_local(async move {
+            let scan_root = root.clone();
+            let Ok(files) = gio::spawn_blocking(move || scan_markdown(&scan_root)).await else { return };
+            let Some(win) = weak.upgrade() else { return };
+            if win.folder_scan.get() == generation {
+                win.fill_folder(&root, files);
+            }
+        });
+    }
+
+    fn fill_folder(&self, root: &std::path::Path, files: Vec<std::path::PathBuf>) {
+        self.sidebar.remove_all();
+        let mut entries = Vec::new();
+        let mut section: Option<(std::path::PathBuf, adw::SidebarSection)> = None;
+        for rel in files {
+            let dir = rel.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+            if section.as_ref().is_none_or(|(d, _)| *d != dir) {
+                let new = adw::SidebarSection::new();
+                if !dir.as_os_str().is_empty() {
+                    new.set_title(Some(&dir.to_string_lossy()));
+                }
+                self.sidebar.append(new.clone());
+                section = Some((dir, new));
+            }
+            let item = adw::SidebarItem::builder()
+                .title(rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+                .tooltip(rel.to_string_lossy().into_owned())
+                .icon_name("text-x-generic-symbolic")
+                .build();
+            if let Some((_, section)) = &section {
+                section.append(item.clone());
+            }
+            entries.push((item, gio::File::for_path(root.join(&rel))));
+        }
+        *self.folder_files.borrow_mut() = entries;
+        self.sync_folder_selection();
+    }
+
+    fn folder_file_at(&self, index: u32) -> Option<gio::File> {
+        let item = self.sidebar.item(index)?;
+        self.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone())
+    }
+
+    fn sync_folder_selection(&self) {
+        let current = self.current().and_then(|d| d.file());
+        let index = current
+            .and_then(|f| self.folder_files.borrow().iter().position(|(_, file)| file.equal(&f)))
+            .map_or(gtk4::INVALID_LIST_POSITION, |i| i as u32);
+        if self.sidebar.selected() != index {
+            self.sidebar.set_selected(index);
+        }
     }
 
     pub fn open_file(self: &Rc<Self>, file: gio::File) {
@@ -436,6 +613,7 @@ impl MainWindow {
             .set_title(&if doc.is_modified() { format!("• {name}") } else { name.clone() });
         self.title.set_subtitle(&doc.folder());
         self.window.set_title(Some(&format!("{name} — {APP_NAME}")));
+        self.sync_folder_selection();
     }
 
     fn sync_view_controls(&self) {
@@ -506,6 +684,23 @@ impl MainWindow {
         self.action("open", |win| {
             let win = win.clone();
             glib::spawn_future_local(async move { win.open_with_dialog().await });
+        });
+        self.action("open-folder", |win| {
+            let win = win.clone();
+            glib::spawn_future_local(async move { win.open_folder_with_dialog().await });
+        });
+        for (name, clear_cache) in [("reload", false), ("hard-reload", true)] {
+            self.action(name, move |win| {
+                win.scan_folder();
+                if let Some(doc) = win.current() {
+                    glib::spawn_future_local(async move { doc.reload(clear_cache).await });
+                }
+            });
+        }
+        self.action("toggle-sidebar", |win| {
+            if win.folder.borrow().is_some() {
+                win.split.set_show_sidebar(!win.split.shows_sidebar());
+            }
         });
         self.doc_action("save", |doc| async move {
             doc.save().await;
@@ -595,7 +790,7 @@ impl MainWindow {
         motion.connect_motion(move |_, x, y| {
             let Some(win) = weak.upgrade() else { return };
             match win.pointer.get() {
-                Some((px, py)) if (x - px).hypot(y - py) > 8.0 => win.show_chrome(),
+                Some((px, py)) if (x - px).hypot(y - py) > 8.0 && (y < 48.0 || !win.typing()) => win.show_chrome(),
                 None => win.pointer.set(Some((x, y))),
                 _ => {}
             }
@@ -710,6 +905,30 @@ impl MainWindow {
         });
 
         let weak = self.weak();
+        self.folder_search.connect_activate(move |_| {
+            let Some(win) = weak.upgrade() else { return };
+            let items = win.sidebar.items();
+            let first = (0..items.n_items())
+                .filter_map(|i| items.item(i).and_downcast::<adw::SidebarItem>())
+                .filter(|item| win.sidebar.filter().is_none_or(|f| f.match_(item)))
+                .find_map(|item| win.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone()));
+            if let Some(file) = first {
+                win.open_file(file);
+            }
+        });
+
+        let weak = self.weak();
+        self.sidebar.connect_activated(move |_, index| {
+            let Some(win) = weak.upgrade() else { return };
+            if let Some(file) = win.folder_file_at(index) {
+                win.open_file(file);
+                if win.split.is_collapsed() {
+                    win.split.set_show_sidebar(false);
+                }
+            }
+        });
+
+        let weak = self.weak();
         self.recent_list.connect_row_activated(move |_, row| {
             let Some(win) = weak.upgrade() else { return };
             let uri = win.recent_entries.borrow().iter().find(|e| &e.row == row).map(|e| e.uri.clone());
@@ -798,6 +1017,21 @@ impl MainWindow {
         }
         if let Ok(file) = dialog.open_future(Some(&self.window)).await {
             self.open_file(file);
+        }
+    }
+
+    async fn open_folder_with_dialog(self: &Rc<Self>) {
+        let dialog = gtk4::FileDialog::builder().title("Open Folder").build();
+        let start = self
+            .folder
+            .borrow()
+            .clone()
+            .or_else(|| self.current().and_then(|d| d.file()).and_then(|f| f.parent()));
+        if let Some(folder) = start {
+            dialog.set_initial_folder(Some(&folder));
+        }
+        if let Ok(folder) = dialog.select_folder_future(Some(&self.window)).await {
+            self.open_folder(folder);
         }
     }
 

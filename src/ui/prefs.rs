@@ -251,7 +251,7 @@ fn editor_page() -> PreferencesPage {
     page.add(&display);
 
     let behavior = PreferencesGroup::builder().title("Behavior").build();
-    behavior.add(&switch_row("Hide Header Bar While Typing", "Move the pointer to bring it back", PREF_AUTOHIDE_HEADER, DEFAULT_AUTOHIDE_HEADER == "true"));
+    behavior.add(&switch_row("Hide Header Bar While Typing", "Move the pointer to the top or stop typing to bring it back", PREF_AUTOHIDE_HEADER, DEFAULT_AUTOHIDE_HEADER == "true"));
     behavior.add(&switch_row("Vim Keybindings", "Edit with Vim-style modes and motions", PREF_VIM_MODE, DEFAULT_VIM_MODE == "true"));
     page.add(&behavior);
 

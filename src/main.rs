@@ -205,7 +205,7 @@ fn main() -> glib::ExitCode {
             .unwrap_or_else(|| MainWindow::new(app));
         win.present();
         for file in files {
-            win.open_file(file.clone());
+            win.open(file.clone());
         }
     });
 

@@ -63,6 +63,26 @@ impl PreviewView {
         self.webview.load_html(html, Some(base_uri));
     }
 
+    pub fn load_page_fresh(&self, html: &str, base_uri: &str) {
+        *self.page_uri.borrow_mut() = base_uri.to_string();
+        let Some(manager) = self.webview.network_session().and_then(|s| s.website_data_manager()) else {
+            self.webview.load_html(html, Some(base_uri));
+            return;
+        };
+        let webview = glib::SendWeakRef::from(self.webview.downgrade());
+        let (html, base) = (html.to_string(), base_uri.to_string());
+        manager.clear(
+            webkit6::WebsiteDataTypes::MEMORY_CACHE | webkit6::WebsiteDataTypes::DISK_CACHE,
+            glib::TimeSpan::from_seconds(0),
+            None::<&gio::Cancellable>,
+            move |_| {
+                if let Some(webview) = webview.upgrade() {
+                    webview.load_html(&html, Some(&base));
+                }
+            },
+        );
+    }
+
     pub fn set_body(&self, body: &str) {
         let args = glib::VariantDict::new(None);
         args.insert("html", body);

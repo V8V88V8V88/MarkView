@@ -235,6 +235,15 @@ impl Document {
         });
         self.view.add_controller(keys);
 
+        let focus = gtk4::EventControllerFocus::new();
+        let weak = self.weak();
+        focus.connect_leave(move |_| {
+            if let Some(host) = weak.upgrade().and_then(|doc| doc.host()) {
+                host.show_chrome();
+            }
+        });
+        self.view.add_controller(focus);
+
         let weak = self.weak();
         self.buffer.connect_changed(move |_| {
             if let Some(doc) = weak.upgrade() {
@@ -275,7 +284,7 @@ impl Document {
                 return false;
             };
             if let Some(host) = doc.host() {
-                host.open_file(file);
+                host.open(file);
             }
             true
         });
@@ -405,20 +414,78 @@ impl Document {
     }
 
     pub fn render(&self, full_reload: bool) {
+        self.render_page(full_reload, false);
+    }
+
+    fn render_page(&self, full_reload: bool, clear_cache: bool) {
         let text = self.buffer.text(&self.buffer.start_iter(), &self.buffer.end_iter(), false);
         let body = render_markdown(&text);
         let in_place = pref_bool(PREF_DOM_INJECTION, DEFAULT_DOM_INJECTION == "true");
 
-        if in_place && !full_reload && !self.first_render.get() {
+        if in_place && !full_reload && !clear_cache && !self.first_render.get() {
             self.preview.set_body(&body);
             return;
         }
 
         let theme = current_theme();
         let base = base_uri_for_preview(self.file.borrow().as_ref());
+        let page = build_page(&body, &theme);
         self.preview.set_background(&theme.background());
-        self.preview.load_page(&build_page(&body, &theme), &base);
+        if clear_cache {
+            self.preview.load_page_fresh(&page, &base);
+        } else {
+            self.preview.load_page(&page, &base);
+        }
         self.first_render.set(false);
+    }
+
+    pub async fn reload(self: &Rc<Self>, clear_cache: bool) {
+        let Some(file) = self.file() else {
+            self.render_page(true, clear_cache);
+            return;
+        };
+        if self.is_modified() && !self.confirm_reload().await {
+            return;
+        }
+        let bytes = match file.load_contents_future().await {
+            Ok((bytes, _)) => bytes,
+            Err(e) => {
+                self.toast(&format!("Could not reload “{}”: {}", display_name(&file), e.message()));
+                return;
+            }
+        };
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            self.toast(&format!("“{}” is not a UTF-8 text file", display_name(&file)));
+            return;
+        };
+        let cursor = self.buffer.iter_at_mark(&self.buffer.get_insert()).offset();
+        let scroll = self.editor_scroll.vadjustment().value();
+        let current = self.buffer.text(&self.buffer.start_iter(), &self.buffer.end_iter(), false);
+        if current != text {
+            self.buffer.begin_irreversible_action();
+            self.buffer.set_text(text);
+            self.buffer.end_irreversible_action();
+            self.buffer.place_cursor(&self.buffer.iter_at_offset(cursor));
+        }
+        self.buffer.set_modified(false);
+        if let Some(id) = self.pending_render.borrow_mut().take() {
+            id.remove();
+        }
+        self.render_page(clear_cache, clear_cache);
+        let adj = self.editor_scroll.vadjustment();
+        glib::idle_add_local_once(move || adj.set_value(scroll));
+    }
+
+    async fn confirm_reload(&self) -> bool {
+        let dialog = adw::AlertDialog::new(
+            Some("Reload Document?"),
+            Some(&format!("“{}” has unsaved changes. Reloading will discard them.", self.name())),
+        );
+        dialog.add_responses(&[("cancel", "_Cancel"), ("reload", "_Reload")]);
+        dialog.set_response_appearance("reload", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        dialog.choose_future(self.parent_window().as_ref()).await == "reload"
     }
 
     fn sync_scroll(&self) {
