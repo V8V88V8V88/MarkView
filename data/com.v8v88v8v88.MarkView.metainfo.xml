@@ -38,6 +38,11 @@
     <color type="primary" scheme_preference="dark">#1a5fb4</color>
   </branding>
   <releases>
+    <release version="2.3.0" date="2026-12-16">
+      <description>
+        <p>Open a folder to list its Markdown files in a sidebar, reload a file with F5 or Ctrl+Shift+R, and the hidden header bar stays hidden while you type.</p>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-13">
       <description>
         <p>A formatting toolbar, lists, quotes and tables that continue when you press Enter, a toast after saving, and the first Windows and macOS versions.</p>
