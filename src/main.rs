@@ -54,6 +54,10 @@ fn show_shortcuts(app: &Application) {
     editing.add(adw::ShortcutsItem::new("Previous Match", "<Shift>Return"));
     editing.add(adw::ShortcutsItem::new("Close Search", "Escape"));
     dialog.add(editing);
+    let sidebar = adw::ShortcutsSection::new(Some("Sidebar"));
+    sidebar.add(adw::ShortcutsItem::new("Rename File", "F2"));
+    sidebar.add(adw::ShortcutsItem::new("Delete File", "Delete"));
+    dialog.add(sidebar);
     dialog.present(active_window(app).as_ref());
 }
 
@@ -185,6 +189,7 @@ fn main() -> glib::ExitCode {
     if std::env::var_os("GSK_RENDERER").is_none() {
         unsafe { std::env::set_var("GSK_RENDERER", "gl") };
     }
+    gio::resources_register_include!("markview.gresource").expect("bundled resources");
     glib::set_application_name(APP_NAME);
     let app = Application::builder()
         .application_id(APP_ID)

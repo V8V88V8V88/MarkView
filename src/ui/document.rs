@@ -363,6 +363,11 @@ impl Document {
         self.file.borrow().clone()
     }
 
+    pub fn set_file(&self, file: gio::File) {
+        *self.file.borrow_mut() = Some(file);
+        self.update_title();
+    }
+
     pub fn name(&self) -> String {
         self.file.borrow().as_ref().map(display_name).unwrap_or_else(|| "New Document".into())
     }

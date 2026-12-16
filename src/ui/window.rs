@@ -131,13 +131,14 @@ pub struct MainWindow {
     recent_popover: gtk4::Popover,
     recent_entries: RefCell<Vec<RecentEntry>>,
     split: adw::OverlaySplitView,
-    sidebar_button: gtk4::ToggleButton,
+    sidebar_button: gtk4::Button,
     folder_title: WindowTitle,
     sidebar: adw::Sidebar,
     folder_search: gtk4::SearchEntry,
     folder: RefCell<Option<gio::File>>,
     folder_files: RefCell<Vec<(adw::SidebarItem, gio::File)>>,
     folder_scan: Cell<u32>,
+    menu_target: RefCell<Option<gio::File>>,
     docs: RefCell<Vec<Rc<Document>>>,
     mode: Cell<ViewMode>,
     narrow: Cell<bool>,
@@ -202,9 +203,10 @@ impl MainWindow {
             .popover(&recent_popover)
             .build();
 
-        let sidebar_button = gtk4::ToggleButton::builder()
+        let sidebar_button = gtk4::Button::builder()
             .icon_name("sidebar-show-symbolic")
-            .tooltip_text("Show or Hide Sidebar")
+            .tooltip_text("Show Sidebar")
+            .action_name("win.toggle-sidebar")
             .visible(false)
             .build();
         header.pack_start(&sidebar_button);
@@ -300,7 +302,13 @@ impl MainWindow {
             .icon_name("system-search-symbolic")
             .tooltip_text("Search Files")
             .build();
+        let sidebar_close = gtk4::Button::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text("Hide Sidebar")
+            .action_name("win.toggle-sidebar")
+            .build();
         let sidebar_header = HeaderBar::builder().title_widget(&folder_title).build();
+        sidebar_header.pack_start(&sidebar_close);
         sidebar_header.pack_end(&folder_search_button);
         let folder_search = gtk4::SearchEntry::builder()
             .placeholder_text("Filter files")
@@ -335,6 +343,10 @@ impl MainWindow {
             )
             .build();
         sidebar.set_prefix(Some(&folder_search_bar));
+        let file_menu = gio::Menu::new();
+        file_menu.append(Some("_Rename…"), Some("win.rename-file"));
+        file_menu.append(Some("_Delete…"), Some("win.delete-file"));
+        sidebar.set_menu_model(Some(&file_menu));
         folder_search_bar.set_key_capture_widget(Some(&sidebar));
         folder_search.connect_search_changed({
             let filter = folder_filter.clone();
@@ -358,11 +370,6 @@ impl MainWindow {
             .sidebar(&sidebar_page)
             .content(&overview)
             .show_sidebar(false)
-            .build();
-        split
-            .bind_property("show-sidebar", &sidebar_button, "active")
-            .bidirectional()
-            .sync_create()
             .build();
         let toasts = ToastOverlay::new();
         toasts.set_child(Some(&split));
@@ -405,6 +412,7 @@ impl MainWindow {
             folder: RefCell::new(None),
             folder_files: RefCell::new(Vec::new()),
             folder_scan: Cell::new(0),
+            menu_target: RefCell::new(None),
             docs: RefCell::new(Vec::new()),
             mode: Cell::new(ViewMode::from_name(&load_pref(PREF_DEFAULT_VIEW, DEFAULT_VIEW))),
             narrow: Cell::new(false),
@@ -509,9 +517,95 @@ impl MainWindow {
         self.folder_title.set_subtitle(&display_folder(&folder));
         *self.folder.borrow_mut() = Some(folder);
         self.folder_search.set_text("");
-        self.sidebar_button.set_visible(true);
         self.split.set_show_sidebar(true);
+        self.sync_sidebar_button();
+        let data = gtk4::RecentData::new(None, None, "inode/directory", APP_NAME, "markview %u", &[], false);
+        if let Some(folder) = self.folder.borrow().as_ref() {
+            gtk4::RecentManager::default().add_full(&folder.uri(), &data);
+        }
         self.scan_folder();
+    }
+
+    fn selected_folder_file(&self) -> Option<gio::File> {
+        let item = self.sidebar.selected_item()?;
+        self.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone())
+    }
+
+    fn docs_for_file(&self, file: &gio::File) -> Vec<(Rc<MainWindow>, Rc<Document>)> {
+        windows()
+            .into_iter()
+            .flat_map(|w| {
+                let docs: Vec<_> = w.docs.borrow().iter().filter(|d| d.file().is_some_and(|f| f.equal(file))).cloned().collect();
+                docs.into_iter().map(move |d| (w.clone(), d))
+            })
+            .collect()
+    }
+
+    async fn rename_file(self: &Rc<Self>, file: gio::File) {
+        let old = display_name(&file);
+        let entry = gtk4::Entry::builder().text(&old).activates_default(true).build();
+        let dialog = adw::AlertDialog::builder().heading("Rename File").extra_child(&entry).build();
+        dialog.add_responses(&[("cancel", "_Cancel"), ("rename", "_Rename")]);
+        dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("rename"));
+        dialog.set_close_response("cancel");
+        let stem = old.rfind('.').filter(|&i| i > 0).unwrap_or(old.len());
+        entry.connect_map(move |entry| {
+            entry.grab_focus();
+            entry.select_region(0, stem as i32);
+        });
+        if dialog.choose_future(Some(&self.window)).await != "rename" {
+            return;
+        }
+        let name = entry.text().trim().to_string();
+        if name.is_empty() || name == old {
+            return;
+        }
+        if name.contains('/') {
+            self.toast(Toast::new("File names can't contain “/”"));
+            return;
+        }
+        match file.set_display_name_future(&name, glib::Priority::DEFAULT).await {
+            Ok(renamed) => {
+                for (_, doc) in self.docs_for_file(&file) {
+                    doc.set_file(renamed.clone());
+                }
+                self.scan_folder();
+            }
+            Err(e) => self.toast(Toast::new(&format!("Could not rename “{old}”: {}", e.message()))),
+        }
+    }
+
+    async fn delete_file(self: &Rc<Self>, file: gio::File) {
+        let name = display_name(&file);
+        let dialog = adw::AlertDialog::new(
+            Some("Delete File?"),
+            Some(&format!("“{name}” will be moved to the Trash.")),
+        );
+        dialog.add_responses(&[("cancel", "_Cancel"), ("delete", "_Delete")]);
+        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        if dialog.choose_future(Some(&self.window)).await != "delete" {
+            return;
+        }
+        if let Err(e) = file.trash_future(glib::Priority::DEFAULT).await {
+            self.toast(Toast::new(&format!("Could not delete “{name}”: {}", e.message())));
+            return;
+        }
+        for (win, doc) in self.docs_for_file(&file) {
+            if !doc.is_modified()
+                && let Some(page) = doc.page.borrow().clone()
+            {
+                win.tab_view.close_page(&page);
+            }
+        }
+        self.scan_folder();
+    }
+
+    fn sync_sidebar_button(&self) {
+        self.sidebar_button
+            .set_visible(self.folder.borrow().is_some() && (!self.split.shows_sidebar() || self.split.is_collapsed()));
     }
 
     fn scan_folder(self: &Rc<Self>) {
@@ -695,6 +789,19 @@ impl MainWindow {
                 if let Some(doc) = win.current() {
                     glib::spawn_future_local(async move { doc.reload(clear_cache).await });
                 }
+            });
+        }
+        for name in ["rename-file", "delete-file"] {
+            self.action(name, move |win| {
+                let Some(file) = win.menu_target.take().or_else(|| win.selected_folder_file()) else { return };
+                let win = win.clone();
+                glib::spawn_future_local(async move {
+                    if name == "rename-file" {
+                        win.rename_file(file).await;
+                    } else {
+                        win.delete_file(file).await;
+                    }
+                });
             });
         }
         self.action("toggle-sidebar", |win| {
@@ -900,7 +1007,7 @@ impl MainWindow {
                 .map(|e| e.uri.clone());
             if let Some(uri) = first {
                 win.recent_popover.popdown();
-                win.open_file(gio::File::for_uri(&uri));
+                win.open(gio::File::for_uri(&uri));
             }
         });
 
@@ -916,6 +1023,38 @@ impl MainWindow {
                 win.open_file(file);
             }
         });
+
+        for property in ["show-sidebar", "collapsed"] {
+            let weak = self.weak();
+            self.split.connect_notify_local(Some(property), move |_, _| {
+                if let Some(win) = weak.upgrade() {
+                    win.sync_sidebar_button();
+                }
+            });
+        }
+
+        let weak = self.weak();
+        self.sidebar.connect_setup_menu(move |_, item| {
+            let Some(win) = weak.upgrade() else { return };
+            let file = item.and_then(|item| {
+                win.folder_files.borrow().iter().find(|(i, _)| i == item).map(|(_, f)| f.clone())
+            });
+            *win.menu_target.borrow_mut() = file;
+        });
+
+        let keys = gtk4::ShortcutController::new();
+        for (accel, action) in [("F2", "rename-file"), ("Delete", "delete-file")] {
+            let weak = self.weak();
+            let callback = gtk4::CallbackAction::new(move |_, _| {
+                if let Some(win) = weak.upgrade() {
+                    win.menu_target.take();
+                    gtk4::prelude::ActionGroupExt::activate_action(&win.window, action, None);
+                }
+                glib::Propagation::Stop
+            });
+            keys.add_shortcut(gtk4::Shortcut::new(gtk4::ShortcutTrigger::parse_string(accel), Some(callback)));
+        }
+        self.sidebar.add_controller(keys);
 
         let weak = self.weak();
         self.sidebar.connect_activated(move |_, index| {
@@ -934,7 +1073,7 @@ impl MainWindow {
             let uri = win.recent_entries.borrow().iter().find(|e| &e.row == row).map(|e| e.uri.clone());
             if let Some(uri) = uri {
                 win.recent_popover.popdown();
-                win.open_file(gio::File::for_uri(&uri));
+                win.open(gio::File::for_uri(&uri));
             }
         });
     }
@@ -946,13 +1085,18 @@ impl MainWindow {
         let mut items: Vec<gtk4::RecentInfo> = gtk4::RecentManager::default()
             .items()
             .into_iter()
-            .filter(|i| i.has_application(APP_NAME) && is_markdown_uri(&i.uri()) && i.exists())
+            .filter(|i| {
+                i.has_application(APP_NAME)
+                    && (is_markdown_uri(&i.uri()) || i.mime_type() == "inode/directory")
+                    && i.exists()
+            })
             .collect();
         items.sort_by_key(|i| std::cmp::Reverse(i.modified().to_unix()));
 
         for info in items.into_iter().take(30) {
             let uri = info.uri().to_string();
             let file = gio::File::for_uri(&uri);
+            let icon = if info.mime_type() == "inode/directory" { "folder-symbolic" } else { "text-x-generic-symbolic" };
             let name = display_name(&file);
             let folder = display_folder(&file);
 
@@ -983,6 +1127,7 @@ impl MainWindow {
             content.set_margin_top(6);
             content.set_margin_bottom(6);
             content.set_margin_start(6);
+            content.append(&gtk4::Image::from_icon_name(icon));
             content.append(&labels);
             content.append(&remove);
             let row = gtk4::ListBoxRow::builder().child(&content).build();

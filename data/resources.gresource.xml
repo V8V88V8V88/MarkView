@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/v8v88v8v88/MarkView/icons/scalable/actions">
+    <file preprocess="xml-stripblanks" alias="markview-heading-symbolic.svg">icons/actions/markview-heading-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-task-list-symbolic.svg">icons/actions/markview-task-list-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-quote-symbolic.svg">icons/actions/markview-quote-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-code-symbolic.svg">icons/actions/markview-code-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-link-symbolic.svg">icons/actions/markview-link-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-image-symbolic.svg">icons/actions/markview-image-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-table-symbolic.svg">icons/actions/markview-table-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="markview-rule-symbolic.svg">icons/actions/markview-rule-symbolic.svg</file>
+  </gresource>
+</gresources>

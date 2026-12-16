@@ -12,13 +12,18 @@
 
 ![MarkView](screenshot.png)
 
+<p align="center">
+  <img src="images/sidebar.png" alt="Folder sidebar" width="49%" />
+  <img src="images/tab-overview.png" alt="Tab overview" width="49%" />
+</p>
+
 Write Markdown on the left and see it rendered on the right as you type. Built with Rust, GTK 4 and libadwaita on every platform. The preview uses each system's own web engine: WebKitGTK on Linux, Microsoft Edge WebView2 on Windows and WebKit (WKWebView) on macOS.
 
 ## Features
 
 - Live preview rendered by the system web engine, updated in place as you type
-- Tabs with a tab overview, and a searchable list of recently opened files
-- Open a folder to list all its Markdown files in a sidebar
+- Tabs with a tab overview, and a searchable list of recently opened files and folders
+- Open a folder to list all its Markdown files in a sidebar, and rename or delete them from there
 - Reload a file changed by another program with F5, or reload and clear the preview cache with Ctrl+Shift+R
 - Preview follows the system accent color, document font and light/dark style
 - Editor, split and preview layouts with animated switching, stacking vertically on narrow windows
@@ -102,6 +107,7 @@ On macOS, Ctrl is Cmd. Every shortcut can be changed in Preferences.
 | Switch layout | Ctrl+L |
 | Readable line length | Ctrl+R |
 | Show or hide sidebar | F9 |
+| Rename / delete file in the sidebar | F2 / Delete |
 | Preferences | Ctrl+, |
 | Keyboard shortcuts | Ctrl+? |
 | Close tab / window | Ctrl+W / Ctrl+Shift+W |

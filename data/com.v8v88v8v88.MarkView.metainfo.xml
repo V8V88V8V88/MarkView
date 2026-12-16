@@ -30,6 +30,15 @@
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/V8V88V8V88/MarkView/main/screenshot.png</image>
+      <caption>Editor and live preview side by side</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/V8V88V8V88/MarkView/main/images/sidebar.png</image>
+      <caption>All Markdown files of a folder in the sidebar</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/V8V88V8V88/MarkView/main/images/tab-overview.png</image>
+      <caption>Tab overview with open documents</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>

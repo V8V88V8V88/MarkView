@@ -431,7 +431,7 @@ fn insert_on_own_line(buffer: &Buffer, block: &str, select_range: Option<(i32, i
 }
 
 pub fn toolbar() -> gtk4::Box {
-    let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    let buttons = adw::WrapBox::builder().align(0.5).line_spacing(2).hexpand(true).build();
     let button = |icon: Option<&str>, label: &str, tooltip: &str, name: &str| {
         let b = gtk4::Button::builder()
             .tooltip_text(tooltip)
@@ -451,7 +451,8 @@ pub fn toolbar() -> gtk4::Box {
         headings.append(Some(&format!("Heading {level}")), Some(&format!("win.format::heading-{level}")));
     }
     let heading = gtk4::MenuButton::builder()
-        .label("H")
+        .icon_name("markview-heading-symbolic")
+        .always_show_arrow(true)
         .tooltip_text("Heading")
         .menu_model(&headings)
         .css_classes(["flat"])
@@ -463,16 +464,14 @@ pub fn toolbar() -> gtk4::Box {
     buttons.append(&heading);
     buttons.append(&button(Some("view-list-bullet-symbolic"), "", "Bulleted List", "bullet-list"));
     buttons.append(&button(Some("view-list-ordered-symbolic"), "", "Numbered List", "numbered-list"));
-    buttons.append(&button(Some("checkbox-checked-symbolic"), "", "Task List", "task-list"));
-    buttons.append(&button(None, "“", "Quote", "quote"));
-    buttons.append(&button(None, "</>", "Code", "code"));
-    buttons.append(&button(Some("insert-link-symbolic"), "", "Link", "link"));
-    buttons.append(&button(Some("insert-image-symbolic"), "", "Image", "image"));
-    buttons.append(&button(Some("x-office-spreadsheet-symbolic"), "", "Table", "table"));
-    buttons.append(&button(None, "—", "Horizontal Line", "rule"));
+    buttons.append(&button(Some("markview-task-list-symbolic"), "", "Task List", "task-list"));
+    buttons.append(&button(Some("markview-quote-symbolic"), "", "Quote", "quote"));
+    buttons.append(&button(Some("markview-code-symbolic"), "", "Code", "code"));
+    buttons.append(&button(Some("markview-link-symbolic"), "", "Link", "link"));
+    buttons.append(&button(Some("markview-image-symbolic"), "", "Image", "image"));
+    buttons.append(&button(Some("markview-table-symbolic"), "", "Table", "table"));
+    buttons.append(&button(Some("markview-rule-symbolic"), "", "Horizontal Line", "rule"));
 
-    buttons.set_hexpand(true);
-    buttons.set_halign(gtk4::Align::Center);
     let bar = gtk4::Box::builder().css_classes(["toolbar", "view"]).build();
     bar.append(&buttons);
     bar

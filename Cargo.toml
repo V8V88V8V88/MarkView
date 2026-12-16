@@ -3,6 +3,9 @@ name = "gtk-markdown-viewer"
 version = "2.3.0"
 edition = "2024"
 
+[build-dependencies]
+glib-build-tools = "0.22"
+
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_24"] }
 sourceview5 = { version = "0.11", features = ["v5_22"] }
