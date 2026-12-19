@@ -17,101 +17,87 @@
   <img src="images/tab-overview.png" alt="Tab overview" width="49%" />
 </p>
 
-Write Markdown on the left and see it rendered on the right as you type. Built with Rust, GTK 4 and libadwaita on every platform. The preview uses each system's own web engine: WebKitGTK on Linux, Microsoft Edge WebView2 on Windows and WebKit (WKWebView) on macOS.
+Write Markdown on one side and see the finished page on the other, updating as you type. MarkView runs on Linux, Windows and macOS, and looks and feels like a GNOME app.
 
 ## Features
 
-- Live preview rendered by the system web engine, updated in place as you type
-- Tabs with a tab overview, and a searchable list of recently opened files and folders
-- Open a folder to list all its Markdown files in a sidebar, and rename or delete them from there
-- Reload a file changed by another program with F5, or reload and clear the preview cache with Ctrl+Shift+R
-- Preview follows the system accent color, document font and light/dark style
-- Editor, split and preview layouts with animated switching, stacking vertically on narrow windows
-- GtkSourceView editor with Markdown highlighting, 27 color schemes that switch light/dark with the system, line numbers, wrapping and optional Vim keybindings
-- Formatting toolbar and shortcuts for bold, italic, strikethrough, headings, lists, task lists, quotes, code, links, images, tables and horizontal lines
-- Find and replace with match count, case and regex options
-- GitHub-style alerts (`> [!NOTE]`, `> [!WARNING]`, …), footnotes, task lists, tables, definition lists and sub/superscript
-- YAML front matter can be shown, hidden or rendered as text
-- Asks before closing or opening over unsaved changes
-- Open files by dragging them in; links open in your browser, links to other Markdown files open in MarkView
-- Export to PDF
+### Writing
+
+- See your document side by side with the Markdown, or switch to just the editor or just the preview
+- A toolbar for bold, italic, headings, lists, checklists, quotes, code, links, images and tables, with keyboard shortcuts for the common ones
+- Lists, quotes and tables continue on their own when you press Enter
+- Find and replace, with options to match case or use regular expressions
+- Line numbers, 27 color themes and Vim keys for the editor, if you want them
+
+### Files and folders
+
+- Open several files in tabs, and see all of them at once in the tab overview
+- Open a whole folder to list its Markdown files in a sidebar, and rename or delete them right there
+- Reopen recent files and folders from the Open button
+- Press F5 to reload a file that another program changed, or Ctrl+Shift+R to also reload its images
+- Drag a file onto the window to open it, or run `markview .` in a terminal to open the current folder
+- MarkView asks before you close a file with unsaved changes
+
+### Looks
+
+- Follows your system's light or dark style, accent color and fonts
+- The header bar hides while you type and comes back when you need it
+
+### Markdown support
+
+- GitHub-style tables, task lists, footnotes and alerts like `> [!NOTE]`, plus definition lists and sub/superscript
+- Front matter at the top of a file can be shown, hidden or shown as plain text
+- Links open in your browser, and links to other Markdown files open in MarkView
+- Export any document to PDF
 
 ## Install
 
-Download the build for your platform from the [latest release](https://github.com/V8V88V8V88/MarkView/releases/latest).
+Get the latest build from [Releases](https://github.com/V8V88V8V88/MarkView/releases/latest).
 
-- **Linux**: install the `.flatpak` bundle, or extract the x86_64 tarball and run `./markview`. The tarball needs GTK 4.24+, libadwaita 1.10+, GtkSourceView 5.22+ and WebKitGTK 6.0 installed.
-- **Windows** (x86_64): extract the zip and run `bin\markview.exe`. GTK and its libraries are included. The preview needs the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which ships with Windows 10 and 11.
-- **macOS** (Apple Silicon): open the `.dmg` and drag MarkView to Applications. GTK and its libraries are included. MarkView isn't signed with an Apple Developer ID, so the first time you open it macOS says it can't verify the app. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+- **Linux**: the `.flatpak` bundle, or the tarball (needs GTK 4.24, libadwaita 1.10, GtkSourceView 5.22 and WebKitGTK 6.0).
+- **Windows**: extract the zip and run `bin\markview.exe`.
+- **macOS** (Apple Silicon): drag MarkView from the `.dmg` to Applications. The app isn't signed, so the first time, click **Done**, then **Open Anyway** in **System Settings > Privacy & Security**.
 
 ## Command line
 
 ```bash
-markview notes.md   # open a file
-markview .          # open the current folder in the sidebar
+markview notes.md
+markview .
 ```
 
-The Flatpak command is `flatpak run com.v8v88v8v88.MarkView`. To type `markview` instead, add an alias:
-
-```bash
-alias markview='flatpak run com.v8v88v8v88.MarkView'                # bash, zsh
-alias --save markview 'flatpak run com.v8v88v8v88.MarkView'         # fish
-```
+On Flatpak, add an alias first: `alias markview='flatpak run com.v8v88v8v88.MarkView'`
 
 ## Build from source
 
-You need Rust and the development packages for GTK 4.24+, libadwaita 1.10+ and GtkSourceView 5.22+. On Linux you also need WebKitGTK 6.0.
-
 ```bash
+# Fedora
+sudo dnf install gtk4-devel libadwaita-devel gtksourceview5-devel webkitgtk6.0-devel
+# macOS
+brew install pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme
+# Windows (MSYS2 UCRT64 shell)
+pacman -S mingw-w64-ucrt-x86_64-{gtk4,libadwaita,gtksourceview5,pkgconf,gcc,rust}
+
 git clone https://github.com/V8V88V8V88/MarkView.git
 cd MarkView
 cargo run --release
 ```
 
-Installing the libraries:
-
-```bash
-# Fedora
-sudo dnf install gtk4-devel libadwaita-devel gtksourceview5-devel webkitgtk6.0-devel
-
-# macOS
-brew install pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme
-
-# Windows, in an MSYS2 UCRT64 shell (https://www.msys2.org)
-pacman -S mingw-w64-ucrt-x86_64-{gtk4,libadwaita,gtksourceview5,pkgconf,gcc,rust}
-```
-
-On Windows, `scripts/bundle-windows.sh` builds a self-contained folder and zip from the MSYS2 shell (it also needs `mingw-w64-ucrt-x86_64-ntldd` and `zip`).
-
-On macOS, `scripts/bundle-macos.sh` builds `MarkView.app` and a `.dmg` (it also needs `brew install dylibbundler`).
+`scripts/bundle-windows.sh` and `scripts/bundle-macos.sh` build the Windows zip and the macOS `.dmg`.
 
 ## Keyboard shortcuts
 
-On macOS, Ctrl is Cmd. Every shortcut can be changed in Preferences.
+On macOS, use Cmd instead of Ctrl. Press Ctrl+? in the app for the full list; all of them can be changed in Preferences.
 
-| Action | Default |
+| Action | Shortcut |
 |---|---|
-| New tab | Ctrl+T |
-| New window | Ctrl+N |
-| Open / Open folder | Ctrl+O / Ctrl+Shift+O |
-| Reload / Reload and clear cache | F5 / Ctrl+Shift+R |
-| Save / Save As | Ctrl+S / Ctrl+Shift+S |
-| Export as PDF | Ctrl+P |
-| Bold / Italic | Ctrl+B / Ctrl+I |
-| Strikethrough | Ctrl+Shift+X |
-| Inline code | Ctrl+Shift+C |
-| Link | Ctrl+K |
-| Heading 1–3 | Ctrl+1–3 |
+| Open file / folder | Ctrl+O / Ctrl+Shift+O |
+| Save | Ctrl+S |
+| Reload | F5 |
 | Find and replace | Ctrl+F |
-| Show or hide editor | Ctrl+E |
 | Switch layout | Ctrl+L |
-| Readable line length | Ctrl+R |
 | Show or hide sidebar | F9 |
-| Rename / delete file in the sidebar | F2 / Delete |
-| Preferences | Ctrl+, |
-| Keyboard shortcuts | Ctrl+? |
-| Close tab / window | Ctrl+W / Ctrl+Shift+W |
-| Quit | Ctrl+Q |
+| Bold / Italic / Link | Ctrl+B / Ctrl+I / Ctrl+K |
+| Export as PDF | Ctrl+P |
 
 ## License
 
