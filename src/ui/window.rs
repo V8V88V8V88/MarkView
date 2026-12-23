@@ -10,10 +10,10 @@ use gtk4::{gio, glib, Orientation};
 
 use crate::config::*;
 use crate::ui::document::{document_filters, Document, ViewMode};
+use crate::ui::sidebar::FolderTree;
 use crate::utils::*;
 
 pub const APP_NAME: &str = "MarkView";
-const SIDEBAR_BATCH: usize = 25;
 
 thread_local! {
     static WINDOWS: RefCell<Vec<Rc<MainWindow>>> = const { RefCell::new(Vec::new()) };
@@ -140,12 +140,10 @@ pub struct MainWindow {
     split: adw::OverlaySplitView,
     sidebar_button: gtk4::Button,
     folder_title: WindowTitle,
-    sidebar: adw::Sidebar,
+    sidebar: Rc<FolderTree>,
     folder_search: gtk4::SearchEntry,
     folder: RefCell<Option<gio::File>>,
-    folder_files: RefCell<Vec<(adw::SidebarItem, gio::File)>>,
     folder_scan: Cell<u32>,
-    menu_target: RefCell<Option<gio::File>>,
     docs: RefCell<Vec<Rc<Document>>>,
     mode: Cell<ViewMode>,
     narrow: Cell<bool>,
@@ -328,39 +326,18 @@ impl MainWindow {
             .bidirectional()
             .sync_create()
             .build();
-        let folder_filter = gtk4::CustomFilter::new({
-            let search = folder_search.clone();
-            move |item| {
-                let query = search.text().to_lowercase();
-                query.is_empty()
-                    || item
-                        .downcast_ref::<adw::SidebarItem>()
-                        .and_then(|i| i.tooltip())
-                        .is_some_and(|t| t.to_lowercase().contains(&query))
-            }
-        });
-        let sidebar = adw::Sidebar::builder()
-            .filter(&folder_filter)
-            .placeholder(
-                &adw::StatusPage::builder()
-                    .icon_name("folder-documents-symbolic")
-                    .title("No Documents")
-                    .css_classes(["compact"])
-                    .build(),
-            )
-            .build();
-        sidebar.set_prefix(Some(&folder_search_bar));
         let file_menu = gio::Menu::new();
         file_menu.append(Some("_Rename…"), Some("win.rename-file"));
         file_menu.append(Some("_Delete…"), Some("win.delete-file"));
-        sidebar.set_menu_model(Some(&file_menu));
-        folder_search_bar.set_key_capture_widget(Some(&sidebar));
+        let sidebar = FolderTree::new(&file_menu);
+        folder_search_bar.set_key_capture_widget(Some(sidebar.widget()));
         folder_search.connect_search_changed({
-            let filter = folder_filter.clone();
-            move |_| filter.changed(gtk4::FilterChange::Different)
+            let sidebar = sidebar.clone();
+            move |entry| sidebar.set_query(&entry.text())
         });
-        let sidebar_page = ToolbarView::builder().content(&sidebar).build();
+        let sidebar_page = ToolbarView::builder().content(sidebar.widget()).build();
         sidebar_page.add_top_bar(&sidebar_header);
+        sidebar_page.add_top_bar(&folder_search_bar);
 
         let toolbar = ToolbarView::builder()
             .content(&tab_view)
@@ -417,9 +394,7 @@ impl MainWindow {
             sidebar,
             folder_search,
             folder: RefCell::new(None),
-            folder_files: RefCell::new(Vec::new()),
             folder_scan: Cell::new(0),
-            menu_target: RefCell::new(None),
             docs: RefCell::new(Vec::new()),
             mode: Cell::new(ViewMode::from_name(&load_pref(PREF_DEFAULT_VIEW, DEFAULT_VIEW))),
             narrow: Cell::new(false),
@@ -511,12 +486,24 @@ impl MainWindow {
         doc
     }
 
-    pub fn open(self: &Rc<Self>, file: gio::File) {
-        if file.query_file_type(gio::FileQueryInfoFlags::NONE, None::<&gio::Cancellable>) == gio::FileType::Directory {
-            self.open_folder(file);
-        } else {
-            self.open_file(file);
-        }
+    pub fn open(self: &Rc<Self>, files: Vec<gio::File>) {
+        let win = self.clone();
+        glib::spawn_future_local(async move {
+            for file in files {
+                let info = file
+                    .query_info_future(
+                        gio::FILE_ATTRIBUTE_STANDARD_TYPE,
+                        gio::FileQueryInfoFlags::NONE,
+                        glib::Priority::DEFAULT,
+                    )
+                    .await;
+                if info.is_ok_and(|i| i.file_type() == gio::FileType::Directory) {
+                    win.open_folder(file);
+                } else {
+                    win.open_file(file);
+                }
+            }
+        });
     }
 
     pub fn open_folder(self: &Rc<Self>, folder: gio::File) {
@@ -531,11 +518,6 @@ impl MainWindow {
             gtk4::RecentManager::default().add_full(&folder.uri(), &data);
         }
         self.scan_folder();
-    }
-
-    fn selected_folder_file(&self) -> Option<gio::File> {
-        let item = self.sidebar.selected_item()?;
-        self.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone())
     }
 
     fn docs_for_file(&self, file: &gio::File) -> Vec<(Rc<MainWindow>, Rc<Document>)> {
@@ -625,65 +607,15 @@ impl MainWindow {
             let code_files = pref_bool(PREF_CODE_FILES, DEFAULT_CODE_FILES == "true");
             let Ok(files) = gio::spawn_blocking(move || scan_documents(&scan_root, code_files)).await else { return };
             let Some(win) = weak.upgrade() else { return };
-            if win.folder_scan.get() == generation && !win.folder_shows(&root, &files) {
-                win.fill_folder(&root, files, generation).await;
+            if win.folder_scan.get() == generation {
+                win.sidebar.set_files(&root, files);
+                win.sync_folder_selection();
             }
         });
     }
 
-    fn folder_shows(&self, root: &std::path::Path, files: &[std::path::PathBuf]) -> bool {
-        let shown = self.folder_files.borrow();
-        shown.len() == files.len()
-            && shown.iter().zip(files).all(|((_, file), rel)| file.path().is_some_and(|p| p == root.join(rel)))
-    }
-
-    async fn fill_folder(&self, root: &std::path::Path, files: Vec<std::path::PathBuf>, generation: u32) {
-        self.folder_files.borrow_mut().clear();
-        self.sidebar.remove_all();
-        let mut section: Option<(std::path::PathBuf, adw::SidebarSection)> = None;
-        for (index, rel) in files.into_iter().enumerate() {
-            if index > 0 && index % SIDEBAR_BATCH == 0 {
-                self.sync_folder_selection();
-                glib::timeout_future(std::time::Duration::from_millis(5)).await;
-                if self.folder_scan.get() != generation {
-                    return;
-                }
-            }
-            let dir = rel.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
-            if section.as_ref().is_none_or(|(d, _)| *d != dir) {
-                let new = adw::SidebarSection::new();
-                if !dir.as_os_str().is_empty() {
-                    new.set_title(Some(&dir.to_string_lossy()));
-                }
-                self.sidebar.append(new.clone());
-                section = Some((dir, new));
-            }
-            let item = adw::SidebarItem::builder()
-                .title(rel.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
-                .tooltip(rel.to_string_lossy().into_owned())
-                .icon_name("text-x-generic-symbolic")
-                .build();
-            if let Some((_, section)) = &section {
-                section.append(item.clone());
-            }
-            self.folder_files.borrow_mut().push((item, gio::File::for_path(root.join(&rel))));
-        }
-        self.sync_folder_selection();
-    }
-
-    fn folder_file_at(&self, index: u32) -> Option<gio::File> {
-        let item = self.sidebar.item(index)?;
-        self.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone())
-    }
-
     fn sync_folder_selection(&self) {
-        let current = self.current().and_then(|d| d.file());
-        let index = current
-            .and_then(|f| self.folder_files.borrow().iter().position(|(_, file)| file.equal(&f)))
-            .map_or(gtk4::INVALID_LIST_POSITION, |i| i as u32);
-        if self.sidebar.selected() != index {
-            self.sidebar.set_selected(index);
-        }
+        self.sidebar.show_current(self.current().and_then(|d| d.file()).as_ref());
     }
 
     pub fn open_file(self: &Rc<Self>, file: gio::File) {
@@ -813,7 +745,7 @@ impl MainWindow {
         }
         for name in ["rename-file", "delete-file"] {
             self.action(name, move |win| {
-                let Some(file) = win.menu_target.take().or_else(|| win.selected_folder_file()) else { return };
+                let Some(file) = win.sidebar.take_menu_target().or_else(|| win.sidebar.selected_file()) else { return };
                 let win = win.clone();
                 glib::spawn_future_local(async move {
                     if name == "rename-file" {
@@ -1027,19 +959,14 @@ impl MainWindow {
                 .map(|e| e.uri.clone());
             if let Some(uri) = first {
                 win.recent_popover.popdown();
-                win.open(gio::File::for_uri(&uri));
+                win.open(vec![gio::File::for_uri(&uri)]);
             }
         });
 
         let weak = self.weak();
         self.folder_search.connect_activate(move |_| {
             let Some(win) = weak.upgrade() else { return };
-            let items = win.sidebar.items();
-            let first = (0..items.n_items())
-                .filter_map(|i| items.item(i).and_downcast::<adw::SidebarItem>())
-                .filter(|item| win.sidebar.filter().is_none_or(|f| f.match_(item)))
-                .find_map(|item| win.folder_files.borrow().iter().find(|(i, _)| *i == item).map(|(_, f)| f.clone()));
-            if let Some(file) = first {
+            if let Some(file) = win.sidebar.first_file() {
                 win.open_file(file);
             }
         });
@@ -1053,37 +980,26 @@ impl MainWindow {
             });
         }
 
-        let weak = self.weak();
-        self.sidebar.connect_setup_menu(move |_, item| {
-            let Some(win) = weak.upgrade() else { return };
-            let file = item.and_then(|item| {
-                win.folder_files.borrow().iter().find(|(i, _)| i == item).map(|(_, f)| f.clone())
-            });
-            *win.menu_target.borrow_mut() = file;
-        });
-
         let keys = gtk4::ShortcutController::new();
         for (accel, action) in [("F2", "rename-file"), ("Delete", "delete-file")] {
             let weak = self.weak();
             let callback = gtk4::CallbackAction::new(move |_, _| {
                 if let Some(win) = weak.upgrade() {
-                    win.menu_target.take();
+                    win.sidebar.take_menu_target();
                     gtk4::prelude::ActionGroupExt::activate_action(&win.window, action, None);
                 }
                 glib::Propagation::Stop
             });
             keys.add_shortcut(gtk4::Shortcut::new(gtk4::ShortcutTrigger::parse_string(accel), Some(callback)));
         }
-        self.sidebar.add_controller(keys);
+        self.sidebar.widget().add_controller(keys);
 
         let weak = self.weak();
-        self.sidebar.connect_activated(move |_, index| {
+        self.sidebar.connect_open(move |file| {
             let Some(win) = weak.upgrade() else { return };
-            if let Some(file) = win.folder_file_at(index) {
-                win.open_file(file);
-                if win.split.is_collapsed() {
-                    win.split.set_show_sidebar(false);
-                }
+            win.open_file(file);
+            if win.split.is_collapsed() {
+                win.split.set_show_sidebar(false);
             }
         });
 
@@ -1093,7 +1009,7 @@ impl MainWindow {
             let uri = win.recent_entries.borrow().iter().find(|e| &e.row == row).map(|e| e.uri.clone());
             if let Some(uri) = uri {
                 win.recent_popover.popdown();
-                win.open(gio::File::for_uri(&uri));
+                win.open(vec![gio::File::for_uri(&uri)]);
             }
         });
     }

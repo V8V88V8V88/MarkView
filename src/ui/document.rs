@@ -294,7 +294,7 @@ impl Document {
                 return false;
             };
             if let Some(host) = doc.host() {
-                host.open(file);
+                host.open(vec![file]);
             }
             true
         });

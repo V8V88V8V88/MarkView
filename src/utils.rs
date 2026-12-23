@@ -108,8 +108,7 @@ pub fn opens_in_browser(path: &Path) -> bool {
 
 const SKIPPED_DIRS: &[&str] = &["node_modules", "target", "build", "dist", "out", "vendor", "__pycache__"];
 const MAX_SCAN_DEPTH: usize = 10;
-const MAX_SCAN_FILES: usize = 5000;
-const MAX_TEXT_FILES: usize = 2000;
+const MAX_SCAN_FILES: usize = 20_000;
 
 pub fn scan_documents(root: &Path, code_files: bool) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -132,7 +131,7 @@ pub fn scan_documents(root: &Path, code_files: bool) -> Vec<PathBuf> {
                         queue.clear();
                         break;
                     }
-                } else if text_files.len() < MAX_TEXT_FILES
+                } else if text_files.len() < MAX_SCAN_FILES
                     && (code_files || !is_code_path(rel))
                     && looks_like_text(&entry.path())
                 {
@@ -142,11 +141,6 @@ pub fn scan_documents(root: &Path, code_files: bool) -> Vec<PathBuf> {
         }
     }
     found.append(&mut text_files);
-    let key = |p: &PathBuf| {
-        let parent = p.parent().map(|d| d.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let name = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-        (parent, name)
-    };
-    found.sort_by_key(key);
+    found.sort_by_cached_key(|p| p.to_string_lossy().to_lowercase());
     found
 }

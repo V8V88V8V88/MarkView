@@ -172,7 +172,7 @@ pub const APP_CSS: &str = r#"
     .style-switcher checkbutton {
         padding: 1px; min-width: 44px; min-height: 44px;
         border-radius: 9999px; background-clip: content-box;
-        box-shadow: inset 0 0 0 1px alpha(currentColor, 0.15);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 15%, transparent);
     }
     .style-switcher checkbutton:checked { box-shadow: inset 0 0 0 2px var(--accent-bg-color); }
     .style-switcher checkbutton.follow { background-image: linear-gradient(to bottom right, #fff 49.99%, #202020 50.01%); }

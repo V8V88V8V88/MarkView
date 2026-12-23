@@ -32,7 +32,7 @@ Write Markdown on one side and see the finished page on the other, updating as y
 ### Files and folders
 
 - Open several files in tabs, and see all of them at once in the tab overview
-- Open a whole folder to list its Markdown and text files in a sidebar, and rename or delete them right there
+- Open a whole folder to list its Markdown and text files in a sidebar with folders you can expand and collapse, and rename or delete files right there
 - Open any other text file too: `.txt`, `LICENSE`, `.env` and code show up exactly as written. Turn off **Show Code Files** in Preferences to keep code out of the sidebar
 - Reopen recent files and folders from the Open button
 - Press F5 to reload a file that another program changed, or Ctrl+Shift+R to also reload its images

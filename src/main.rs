@@ -209,9 +209,7 @@ fn main() -> glib::ExitCode {
             .and_then(|w| window_for(&w))
             .unwrap_or_else(|| MainWindow::new(app));
         win.present();
-        for file in files {
-            win.open(file.clone());
-        }
+        win.open(files.to_vec());
     });
 
     app.run()
