@@ -10,6 +10,7 @@ glib-build-tools = "0.22"
 gtk4 = { version = "0.11", features = ["v4_24"] }
 sourceview5 = { version = "0.11", features = ["v5_22"] }
 pulldown-cmark = "0.13.6"
+math-core = "0.9.1"
 
 [dependencies.adw]
 package = "libadwaita"

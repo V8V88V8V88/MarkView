@@ -86,6 +86,7 @@ fn show_about(app: &Application) {
     }
     built_with.extend([
         "pulldown-cmark https://github.com/pulldown-cmark/pulldown-cmark".into(),
+        "math-core https://github.com/tmke8/math-core".into(),
         "gtk-rs https://gtk-rs.org".into(),
         "Rust https://www.rust-lang.org".into(),
     ]);
@@ -105,6 +106,7 @@ fn show_about(app: &Application) {
     }
     legal.extend([
         ("pulldown-cmark", "© Raph Levien and contributors", gtk4::License::MitX11),
+        ("math-core", "© Hiromu Sugiura and contributors", gtk4::License::MitX11),
         ("gtk-rs", "© The gtk-rs Project Developers", gtk4::License::MitX11),
     ]);
     for (name, copyright, license) in legal {

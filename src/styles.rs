@@ -153,8 +153,8 @@ pub const PREVIEW_CSS: &str = r#"
     li:has(> input[type="checkbox"]) { list-style: none; }
     li > input[type="checkbox"] { margin: 0 0.5em 0 -1.4em; vertical-align: middle; accent-color: var(--accent); }
     sup, sub { line-height: 0; }
-    .math { font-family: var(--mono); font-size: 0.95em; }
-    .math-display { display: block; text-align: center; margin: 1em 0; overflow-x: auto; }
+    .math-error { font-family: var(--mono); font-size: 0.9em; color: var(--muted); }
+    .math-display { display: block; text-align: center; margin: 1em 0; padding: 0.3em 0; overflow: auto hidden; }
 
     @media print {
         html, body { background: #fff !important; min-height: 0; }
@@ -163,7 +163,86 @@ pub const PREVIEW_CSS: &str = r#"
         h1, h2, h3, h4, h5, h6 { break-after: avoid; }
         pre, blockquote, tr, img { break-inside: avoid; }
         pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+        .math-display { break-inside: avoid; overflow: visible; }
         a { color: var(--accent); }
+    }
+"#;
+
+pub const MATH_CSS: &str = r#"
+    math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "Noto Sans Math", "DejaVu Math TeX Gyre", math; font-size: 1.1em; }
+    mtd {
+        padding: 0.5ex 0.5em;
+    }
+    mtr > mtd:first-child {
+        padding-left: 0;
+    }
+    mtr > mtd:last-child {
+        padding-right: 0;
+    }
+    @supports (not (-webkit-backdrop-filter: blur(1px))) and
+        (not (-moz-appearance: none)) {
+        menclose {
+            position: relative;
+            padding: 0.5ex 0;
+        }
+        menclose[notation~="box" i] {
+            border: 0.04em solid;
+            padding: 0.3rem;
+        }
+        menclose[notation~="actuarial" i] {
+            padding: 0.03889rem 0.03889rem 0 0.03889rem;
+            border-width: 0.08em 0.08em 0em 0em;
+            border-style: solid;
+            margin-right: 0.03889rem;
+        }
+        menclose[notation~="phasorangle" i] {
+            border-bottom: 0.067em solid;
+            padding: 0.2em 0.2em 0.1em 0.6em;
+        }
+        mrow.menclose-phasorangle {
+            display: inline-block;
+            position: absolute;
+            left: 0.5px;
+            bottom: -0.04em;
+            height: 100%;
+            aspect-ratio: 0.5;
+            background-color: currentcolor;
+            clip-path: polygon(
+                0.05em 100%,
+                0 calc(100% - 0.05em),
+                calc(100% - 0.05em) 0,
+                100% 0.05em
+            );
+        }
+        mrow.menclose-updiagonalstrike,
+        mrow.menclose-downdiagonalstrike {
+            display: inline-block;
+            position: absolute;
+            left: 0.5px;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            background-color: currentcolor;
+        }
+        mrow.menclose-updiagonalstrike {
+            clip-path: polygon(
+                0.05em 100%,
+                0 calc(100% - 0.05em),
+                calc(100% - 0.05em) 0,
+                100% 0.05em
+            );
+        }
+        mrow.menclose-downdiagonalstrike {
+            clip-path: polygon(
+                0em 0.05em,
+                0.05em 0em,
+                100% calc(100% - 0.05em),
+                calc(100% - 0.05em) 100%
+            );
+        }
+        mover[accent="true" i] > mo:nth-child(2) {
+            margin-bottom: 0.15ex;
+        }
     }
 "#;
 

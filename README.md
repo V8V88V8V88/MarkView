@@ -47,6 +47,7 @@ Write Markdown on one side and see the finished page on the other, updating as y
 ### Markdown support
 
 - GitHub-style tables, task lists, footnotes and alerts like `> [!NOTE]`, plus definition lists and sub/superscript
+- LaTeX math: write `$E = mc^2$` in a line, or `$$...$$` for a formula on its own line
 - Front matter at the top of a file can be shown, hidden or shown as plain text
 - Links open in your browser, and links to other Markdown or text files open in MarkView
 - Export any document to PDF
