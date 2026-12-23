@@ -1,12 +1,16 @@
-MarkView 2.3.1 improves the folder sidebar and the formatting toolbar.
+MarkView 2.4.0 renders LaTeX math, opens any text file, and turns the sidebar into a folder tree.
 
 New:
 
-- Right-click a file in the sidebar to rename or delete it, or press F2 or Delete while the sidebar has focus. Deleting asks first and moves the file to the Trash.
-- Folders you open show up in the recent files list.
-- The sidebar has a search button, and its hide button sits right where the show button was, so a second click closes it again.
-- The formatting toolbar wraps onto more rows when the editor is narrow, instead of pushing the editor off-screen.
-- Every toolbar button now has a proper icon, including quote, code, table and horizontal line.
+- LaTeX math in the preview: write `$E = mc^2$` in a line, or `$$...$$` for a formula on its own line. It works offline with nothing extra to install, and formulas are included when you export to PDF. A formula with a mistake shows its source instead.
+- MarkView opens any UTF-8 text file, such as `.txt`, `LICENSE`, `.env`, code, HTML and JSON. These show up exactly as written, with syntax colors in the editor. A `.txt` file that contains Markdown is now shown as plain text too.
+- The sidebar lists these files next to your Markdown. To hide code, turn off **Show Code Files** in Preferences > Editor.
+- Folders in the sidebar expand and collapse, with a click or the Left and Right arrow keys. The folder of the file you have open expands on its own.
+- Links to other text files, such as `[License](LICENSE)`, open in MarkView.
+
+Improved:
+
+- The sidebar stays fast in folders with thousands of files.
 
 Downloads:
 
