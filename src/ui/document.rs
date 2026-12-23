@@ -8,7 +8,7 @@ use sourceview5::{Buffer as SourceBuffer, LanguageManager, View as SourceView, V
 
 use crate::config::*;
 use crate::ui::format;
-use crate::ui::preview::{build_page, current_theme, render_markdown, PreviewView};
+use crate::ui::preview::{build_page, current_theme, render_markdown, render_plain, PreviewView};
 use crate::ui::schemes;
 use crate::ui::search::SearchController;
 use crate::ui::window::MainWindow;
@@ -55,18 +55,28 @@ impl ViewMode {
     }
 }
 
-pub fn md_filters() -> gio::ListStore {
+pub fn document_filters() -> gio::ListStore {
+    let all_documents = gtk4::FileFilter::new();
+    all_documents.set_name(Some("Markdown and Text"));
+    all_documents.add_mime_type("text/markdown");
+    all_documents.add_mime_type("text/plain");
     let md = gtk4::FileFilter::new();
     md.set_name(Some("Markdown"));
     md.add_mime_type("text/markdown");
-    md.add_suffix("md");
-    md.add_suffix("markdown");
-    let text = gtk4::FileFilter::new();
-    text.set_name(Some("Plain Text"));
-    text.add_mime_type("text/plain");
+    for extension in MARKDOWN_EXTENSIONS {
+        all_documents.add_suffix(extension);
+        md.add_suffix(extension);
+    }
+    for extension in TEXT_EXTENSIONS {
+        all_documents.add_suffix(extension);
+    }
+    let any = gtk4::FileFilter::new();
+    any.set_name(Some("All Files"));
+    any.add_pattern("*");
     let filters = gio::ListStore::new::<gtk4::FileFilter>();
+    filters.append(&all_documents);
     filters.append(&md);
-    filters.append(&text);
+    filters.append(&any);
     filters
 }
 
@@ -108,7 +118,6 @@ pub struct Document {
 impl Document {
     pub fn new(host: &Rc<MainWindow>) -> Rc<Self> {
         let buffer = SourceBuffer::new(None);
-        buffer.set_language(LanguageManager::default().language("markdown").as_ref());
         buffer.set_highlight_matching_brackets(true);
 
         let view = SourceView::builder()
@@ -226,6 +235,7 @@ impl Document {
                 && plain
                 && matches!(key, gdk::Key::Return | gdk::Key::KP_Enter)
                 && doc.vim.borrow().is_none()
+                && doc.is_markdown()
                 && format::handle_return(&doc.buffer)
             {
                 doc.view.scroll_mark_onscreen(&doc.buffer.get_insert());
@@ -292,7 +302,7 @@ impl Document {
     }
 
     pub fn apply_settings(&self) {
-        self.format_bar.set_visible(pref_bool(PREF_FORMAT_BAR, DEFAULT_FORMAT_BAR == "true"));
+        self.sync_file_type();
         self.view.set_show_line_numbers(pref_bool(PREF_LINE_NUMBERS, DEFAULT_LINE_NUMBERS == "true"));
         self.view
             .set_highlight_current_line(pref_bool(PREF_HIGHLIGHT_LINE, DEFAULT_HIGHLIGHT_LINE == "true"));
@@ -325,6 +335,25 @@ impl Document {
         self.apply_style_scheme();
     }
 
+    fn is_markdown(&self) -> bool {
+        self.file.borrow().as_ref().is_none_or(is_markdown_file)
+    }
+
+    fn sync_file_type(&self) {
+        let markdown = self.is_markdown();
+        let manager = LanguageManager::default();
+        let language = if markdown {
+            manager.language("markdown")
+        } else {
+            manager.guess_language(Some(self.name()), None)
+        };
+        self.view
+            .set_insert_spaces_instead_of_tabs(language.as_ref().is_none_or(|l| l.id() != "makefile"));
+        self.buffer.set_language(language.as_ref());
+        self.format_bar
+            .set_visible(markdown && pref_bool(PREF_FORMAT_BAR, DEFAULT_FORMAT_BAR == "true"));
+    }
+
     fn update_margins(&self) {
         let width = self.editor_scroll.hadjustment().page_size() as i32;
         let margin = if pref_bool(PREF_READABLE_LINE, DEFAULT_READABLE_LINE == "true") && width > 0 {
@@ -350,9 +379,10 @@ impl Document {
     }
 
     fn follow_link(&self, uri: &str) {
-        if uri.starts_with("file:") && is_markdown_uri(uri) {
+        let target = gio::File::for_uri(uri.split(['#', '?']).next().unwrap_or(uri));
+        if uri.starts_with("file:") && target.path().is_some_and(|p| !opens_in_browser(&p) && is_readable_path(&p)) {
             if let Some(host) = self.host() {
-                host.open_file(gio::File::for_uri(uri));
+                host.open_file(target);
             }
         } else {
             gtk4::UriLauncher::new(uri).launch(self.parent_window().as_ref(), None::<&gio::Cancellable>, |_| {});
@@ -365,7 +395,9 @@ impl Document {
 
     pub fn set_file(&self, file: gio::File) {
         *self.file.borrow_mut() = Some(file);
+        self.sync_file_type();
         self.update_title();
+        self.render(true);
     }
 
     pub fn name(&self) -> String {
@@ -424,7 +456,7 @@ impl Document {
 
     fn render_page(&self, full_reload: bool, clear_cache: bool) {
         let text = self.buffer.text(&self.buffer.start_iter(), &self.buffer.end_iter(), false);
-        let body = render_markdown(&text);
+        let body = if self.is_markdown() { render_markdown(&text) } else { render_plain(&text) };
         let in_place = pref_bool(PREF_DOM_INJECTION, DEFAULT_DOM_INJECTION == "true");
 
         if in_place && !full_reload && !clear_cache && !self.first_render.get() {
@@ -571,7 +603,7 @@ impl Document {
     }
 
     pub fn format(self: &Rc<Self>, name: &str) {
-        if !self.editor_box.is_visible() {
+        if !self.editor_box.is_visible() || !self.is_markdown() {
             return;
         }
         if name == "image" {
@@ -661,6 +693,7 @@ impl Document {
         };
         add_to_recents(&file);
         *self.file.borrow_mut() = Some(file);
+        self.sync_file_type();
         self.first_render.set(true);
         self.buffer.begin_irreversible_action();
         self.buffer.set_text(text);
@@ -688,6 +721,7 @@ impl Document {
                 self.buffer.set_modified(false);
                 self.update_title();
                 if renamed {
+                    self.sync_file_type();
                     self.render(true);
                 }
                 self.toast_saved(file, renamed);
@@ -724,7 +758,7 @@ impl Document {
     pub async fn save_as(self: &Rc<Self>) -> bool {
         let dialog = gtk4::FileDialog::builder()
             .title("Save As")
-            .filters(&md_filters())
+            .filters(&document_filters())
             .build();
         match self.file().as_ref() {
             Some(file) => dialog.set_initial_file(Some(file)),

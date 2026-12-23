@@ -32,7 +32,8 @@ Write Markdown on one side and see the finished page on the other, updating as y
 ### Files and folders
 
 - Open several files in tabs, and see all of them at once in the tab overview
-- Open a whole folder to list its Markdown files in a sidebar, and rename or delete them right there
+- Open a whole folder to list its Markdown and text files in a sidebar, and rename or delete them right there
+- Open any other text file too: `.txt`, `LICENSE`, `.env` and code show up exactly as written. Turn off **Show Code Files** in Preferences to keep code out of the sidebar
 - Reopen recent files and folders from the Open button
 - Press F5 to reload a file that another program changed, or Ctrl+Shift+R to also reload its images
 - Drag a file onto the window to open it, or run `markview .` in a terminal to open the current folder
@@ -47,7 +48,7 @@ Write Markdown on one side and see the finished page on the other, updating as y
 
 - GitHub-style tables, task lists, footnotes and alerts like `> [!NOTE]`, plus definition lists and sub/superscript
 - Front matter at the top of a file can be shown, hidden or shown as plain text
-- Links open in your browser, and links to other Markdown files open in MarkView
+- Links open in your browser, and links to other Markdown or text files open in MarkView
 - Export any document to PDF
 
 ## Install

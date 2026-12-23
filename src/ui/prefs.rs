@@ -12,7 +12,7 @@ use sourceview5::StyleSchemePreview;
 
 use crate::config::*;
 use crate::ui::schemes;
-use crate::ui::window::apply_settings_to_all_windows;
+use crate::ui::window::{apply_settings_to_all_windows, rescan_all_folders};
 
 pub fn color_scheme_from_pref() -> ColorScheme {
     match load_pref(PREF_THEME, DEFAULT_THEME).as_str() {
@@ -254,6 +254,12 @@ fn editor_page() -> PreferencesPage {
     behavior.add(&switch_row("Hide Header Bar While Typing", "Move the pointer to the top or stop typing to bring it back", PREF_AUTOHIDE_HEADER, DEFAULT_AUTOHIDE_HEADER == "true"));
     behavior.add(&switch_row("Vim Keybindings", "Edit with Vim-style modes and motions", PREF_VIM_MODE, DEFAULT_VIM_MODE == "true"));
     page.add(&behavior);
+
+    let sidebar = PreferencesGroup::builder().title("Folder Sidebar").build();
+    let code_files = switch_row("Show Code Files", "List code, HTML, JSON and similar files next to Markdown and plain text", PREF_CODE_FILES, DEFAULT_CODE_FILES == "true");
+    code_files.connect_active_notify(|_| rescan_all_folders());
+    sidebar.add(&code_files);
+    page.add(&sidebar);
 
     page
 }

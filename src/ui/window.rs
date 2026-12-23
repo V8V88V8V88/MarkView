@@ -9,10 +9,11 @@ use adw::{
 use gtk4::{gio, glib, Orientation};
 
 use crate::config::*;
-use crate::ui::document::{md_filters, Document, ViewMode};
+use crate::ui::document::{document_filters, Document, ViewMode};
 use crate::utils::*;
 
 pub const APP_NAME: &str = "MarkView";
+const SIDEBAR_BATCH: usize = 25;
 
 thread_local! {
     static WINDOWS: RefCell<Vec<Rc<MainWindow>>> = const { RefCell::new(Vec::new()) };
@@ -37,6 +38,12 @@ pub fn apply_settings_to_all_windows() {
     for doc in all_documents() {
         doc.apply_settings();
         doc.render(true);
+    }
+}
+
+pub fn rescan_all_folders() {
+    for win in windows() {
+        win.scan_folder();
     }
 }
 
@@ -337,7 +344,7 @@ impl MainWindow {
             .placeholder(
                 &adw::StatusPage::builder()
                     .icon_name("folder-documents-symbolic")
-                    .title("No Markdown Files")
+                    .title("No Documents")
                     .css_classes(["compact"])
                     .build(),
             )
@@ -615,19 +622,33 @@ impl MainWindow {
         let weak = self.weak();
         glib::spawn_future_local(async move {
             let scan_root = root.clone();
-            let Ok(files) = gio::spawn_blocking(move || scan_markdown(&scan_root)).await else { return };
+            let code_files = pref_bool(PREF_CODE_FILES, DEFAULT_CODE_FILES == "true");
+            let Ok(files) = gio::spawn_blocking(move || scan_documents(&scan_root, code_files)).await else { return };
             let Some(win) = weak.upgrade() else { return };
-            if win.folder_scan.get() == generation {
-                win.fill_folder(&root, files);
+            if win.folder_scan.get() == generation && !win.folder_shows(&root, &files) {
+                win.fill_folder(&root, files, generation).await;
             }
         });
     }
 
-    fn fill_folder(&self, root: &std::path::Path, files: Vec<std::path::PathBuf>) {
+    fn folder_shows(&self, root: &std::path::Path, files: &[std::path::PathBuf]) -> bool {
+        let shown = self.folder_files.borrow();
+        shown.len() == files.len()
+            && shown.iter().zip(files).all(|((_, file), rel)| file.path().is_some_and(|p| p == root.join(rel)))
+    }
+
+    async fn fill_folder(&self, root: &std::path::Path, files: Vec<std::path::PathBuf>, generation: u32) {
+        self.folder_files.borrow_mut().clear();
         self.sidebar.remove_all();
-        let mut entries = Vec::new();
         let mut section: Option<(std::path::PathBuf, adw::SidebarSection)> = None;
-        for rel in files {
+        for (index, rel) in files.into_iter().enumerate() {
+            if index > 0 && index % SIDEBAR_BATCH == 0 {
+                self.sync_folder_selection();
+                glib::timeout_future(std::time::Duration::from_millis(5)).await;
+                if self.folder_scan.get() != generation {
+                    return;
+                }
+            }
             let dir = rel.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
             if section.as_ref().is_none_or(|(d, _)| *d != dir) {
                 let new = adw::SidebarSection::new();
@@ -645,9 +666,8 @@ impl MainWindow {
             if let Some((_, section)) = &section {
                 section.append(item.clone());
             }
-            entries.push((item, gio::File::for_path(root.join(&rel))));
+            self.folder_files.borrow_mut().push((item, gio::File::for_path(root.join(&rel))));
         }
-        *self.folder_files.borrow_mut() = entries;
         self.sync_folder_selection();
     }
 
@@ -1087,7 +1107,8 @@ impl MainWindow {
             .into_iter()
             .filter(|i| {
                 i.has_application(APP_NAME)
-                    && (is_markdown_uri(&i.uri()) || i.mime_type() == "inode/directory")
+                    && i.mime_type() != "application/pdf"
+                    && !i.mime_type().starts_with("image/")
                     && i.exists()
             })
             .collect();
@@ -1154,8 +1175,8 @@ impl MainWindow {
 
     async fn open_with_dialog(self: &Rc<Self>) {
         let dialog = gtk4::FileDialog::builder()
-            .title("Open Markdown File")
-            .filters(&md_filters())
+            .title("Open File")
+            .filters(&document_filters())
             .build();
         if let Some(folder) = self.current().and_then(|d| d.file()).and_then(|f| f.parent()) {
             dialog.set_initial_folder(Some(&folder));

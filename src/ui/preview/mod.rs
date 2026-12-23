@@ -75,6 +75,10 @@ pub fn render_markdown(text: &str) -> String {
     out
 }
 
+pub fn render_plain(text: &str) -> String {
+    format!("<div class=\"plain-text\">{}</div>", html_escape(text))
+}
+
 fn font_from_pango(name: &str) -> (String, f64) {
     let desc = pango::FontDescription::from_string(name);
     let family = desc

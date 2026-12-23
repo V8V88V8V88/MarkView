@@ -124,6 +124,8 @@ pub const PREVIEW_CSS: &str = r#"
     mark { background: color-mix(in srgb, var(--warning) 40%, transparent); color: inherit; border-radius: 3px; }
     .placeholder { color: var(--muted); text-align: center; margin-top: 30vh; font-size: 1.1em; }
 
+    .plain-text { font-family: var(--mono); font-size: 0.9em; line-height: 1.5;
+        white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
     .metadata { background: var(--surface); border: 1px dashed var(--rule); border-radius: 12px;
         padding: 12px; margin-bottom: 20px; font-family: var(--mono); font-size: 0.85em;
         color: var(--muted); white-space: pre-wrap; }
